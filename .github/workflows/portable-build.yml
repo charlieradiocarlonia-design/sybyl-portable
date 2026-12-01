@@ -1,0 +1,50 @@
+
+name: Sybyl Portable Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Build Windows executable
+        working-directory: app
+        run: npm run tauri -- build --no-bundle
+
+      - name: Collect executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force portable
+          Copy-Item app/src-tauri/target/release/sybyl.exe portable/
+          if (Test-Path app/src-tauri/target/release/WebView2Loader.dll) {
+            Copy-Item app/src-tauri/target/release/WebView2Loader.dll portable/
+          }
+
+      - name: Upload portable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sybyl-Windows-Portable
+          path: portable/
+          if-no-files-found: error
